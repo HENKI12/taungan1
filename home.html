@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rekap Duit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        * { font-family: 'Inter', system-ui, sans-serif; }
+        
+        .mobile-container {
+            max-width: 420px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background: #f8fafc;
+        }
+        
+        .balance-card {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+        
+        .modal {
+            animation: popUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes popUp {
+            0% { transform: scale(0.7); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .modal-content {
+            box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+        }
+        
+        .negative { color: #ef4444 !important; font-weight: 700; }
+        
+        .btn-income { background: #10b981; }
+        .btn-income:hover { background: #059669; }
+        .btn-expense { background: #ef4444; }
+        .btn-expense:hover { background: #dc2626; }
+        
+        .transaction-item {
+            transition: all 0.2s ease;
+        }
+        .transaction-item:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body class="bg-slate-100">
+    <div class="mobile-container mx-auto bg-white min-h-screen flex flex-col">
+
+        <!-- HEADER -->
+        <div class="bg-white border-b px-6 py-5 flex items-center justify-between sticky top-0 z-50">
+            <div onclick="showProfileModal()" class="cursor-pointer flex items-center gap-3">
+                <div id="profile-avatar" class="w-11 h-11 bg-emerald-500 text-white rounded-2xl flex items-center justify-center text-3xl shadow-md overflow-hidden"></div>
+                <div>
+                    <h1 class="font-bold text-2xl text-slate-800">Rekap Duit</h1>
+                    <p id="profile-greeting" class="text-emerald-600 text-sm">Hai, Henki 👋</p>
+                </div>
+            </div>
+            <button onclick="resetApp()" class="text-slate-400 hover:text-red-500 p-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.595 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.595-1.858L5 7" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- SALDO -->
+        <div class="px-6 pt-6">
+            <div class="balance-card rounded-3xl p-7 text-white shadow-xl">
+                <p class="text-emerald-100 text-sm font-medium">Saldo Saat Ini</p>
+                <h2 id="saldo-display" class="text-5xl font-bold mt-2">Rp 0</h2>
+                
+                <div class="grid grid-cols-2 gap-4 mt-8 bg-white/10 rounded-2xl p-5">
+                    <div>
+                        <p class="text-emerald-100 text-xs">Pemasukan Hari Ini</p>
+                        <p id="today-income" class="text-2xl font-semibold mt-1">Rp 0</p>
+                    </div>
+                    <div>
+                        <p class="text-emerald-100 text-xs">Pengeluaran Hari Ini</p>
+                        <p id="today-expense" class="text-2xl font-semibold mt-1">Rp 0</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TOMBOL AKSI -->
+        <div class="px-6 mt-8 grid grid-cols-2 gap-4">
+            <button onclick="showTransactionModal('income')" 
+                    class="btn-income text-white py-7 rounded-3xl font-semibold text-lg shadow-lg flex items-center justify-center gap-3 active:scale-95 transition-all">
+                <span class="text-4xl">+</span> Pemasukan
+            </button>
+            <button onclick="showTransactionModal('expense')" 
+                    class="btn-expense text-white py-7 rounded-3xl font-semibold text-lg shadow-lg flex items-center justify-center gap-3 active:scale-95 transition-all">
+                <span class="text-4xl">−</span> Pengeluaran
+            </button>
+        </div>
+
+        <!-- TAB -->
+        <div class="px-6 mt-8">
+            <div class="flex border-b border-slate-200 text-base font-medium">
+                <button onclick="switchTab(0)" id="tab-0" class="tab-button flex-1 pb-4 border-b-2 border-emerald-500 text-emerald-600">Semua Transaksi</button>
+                <button onclick="switchTab(1)" id="tab-1" class="tab-button flex-1 pb-4 text-slate-400">Hari Ini</button>
+                <button onclick="switchTab(2)" id="tab-2" class="tab-button flex-1 pb-4 text-slate-400">Ringkasan</button>
+            </div>
+        </div>
+
+        <!-- KONTEN -->
+        <div class="flex-1 overflow-auto px-6 pb-8">
+            <div id="list-view">
+                <div id="transaction-list" class="space-y-3"></div>
+                <div id="empty-state" class="hidden text-center py-20">
+                    <div class="text-7xl mb-4">📭</div>
+                    <p class="text-slate-400 text-lg">Belum ada transaksi</p>
+                    <p class="text-slate-400 text-sm mt-1">Tekan tombol di atas untuk mulai mencatat</p>
+                </div>
+            </div>
+
+            <div id="summary-view" class="hidden space-y-6">
+                <div class="bg-white rounded-3xl p-6">
+                    <h3 class="font-semibold mb-4">📊 Diagram Pengeluaran</h3>
+                    <canvas id="expense-pie" class="max-w-[280px] mx-auto"></canvas>
+                    <p id="pie-empty" class="hidden text-center text-slate-400 mt-8">Belum ada pengeluaran</p>
+                </div>
+
+                <div class="bg-white rounded-3xl p-6">
+                    <h3 class="font-semibold mb-4">Total Keseluruhan</h3>
+                    <div class="space-y-5">
+                        <div class="flex justify-between"><span>Pemasukan</span><span id="total-income" class="font-semibold text-emerald-600">Rp 0</span></div>
+                        <div class="flex justify-between"><span>Pengeluaran</span><span id="total-expense" class="font-semibold text-red-600">Rp 0</span></div>
+                        <div class="pt-4 border-t flex justify-between"><span class="font-medium">Saldo Akhir</span><span id="total-balance" class="text-2xl font-bold">Rp 0</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pop-up Transaksi -->
+    <div id="transaction-modal" class="hidden fixed inset-0 bg-black/70 z-[100] flex items-center justify-center">
+        <div class="modal-content modal bg-white w-full max-w-[350px] mx-4 rounded-3xl p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h3 id="modal-title" class="font-bold text-2xl">Tambah Transaksi</h3>
+                <button onclick="hideModal()" class="text-4xl text-slate-300 hover:text-slate-500">×</button>
+            </div>
+            <form id="transaction-form" onsubmit="handleTransaction(event)">
+                <input type="hidden" id="transaction-type">
+                <div class="space-y-5">
+                    <div>
+                        <label class="text-xs font-medium text-slate-500 mb-1 block">Nominal</label>
+                        <div class="relative">
+                            <span class="absolute left-5 top-1/2 -translate-y-1/2 text-2xl text-slate-400">Rp</span>
+                            <input type="number" id="amount-input" class="w-full bg-slate-100 rounded-2xl py-5 pl-14 text-3xl font-semibold" placeholder="0" required>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-xs font-medium text-slate-500 mb-1 block">Keterangan</label>
+                        <input type="text" id="desc-input" class="w-full bg-slate-100 rounded-2xl py-5 px-5" placeholder="Contoh: Beli makan siang">
+                    </div>
+                    <div>
+                        <label class="text-xs font-medium text-slate-500 mb-1 block">Kategori</label>
+                        <select id="category-select" class="w-full bg-slate-100 rounded-2xl py-5 px-5"></select>
+                    </div>
+                    <div>
+                        <label class="text-xs font-medium text-slate-500 mb-1 block">Tanggal</label>
+                        <input type="date" id="date-input" class="w-full bg-slate-100 rounded-2xl py-5 px-5">
+                    </div>
+                </div>
+                <button id="submit-button" type="submit" class="w-full mt-8 py-6 rounded-2xl text-white font-semibold text-lg">Simpan Transaksi</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Pop-up Konfirmasi Minus -->
+    <div id="confirm-modal" class="hidden fixed inset-0 bg-black/70 z-[110] flex items-center justify-center">
+        <div class="modal-content modal bg-white w-full max-w-[350px] mx-4 rounded-3xl p-6">
+            <div class="text-center">
+                <div class="mx-auto w-20 h-20 bg-red-100 text-red-500 rounded-3xl flex items-center justify-center text-5xl mb-5">⚠️</div>
+                <h3 class="font-bold text-2xl mb-3 text-red-600">Saldo Tidak Cukup</h3>
+                <p id="confirm-message" class="text-slate-600 leading-relaxed"></p>
+            </div>
+            <div class="flex gap-3 mt-8">
+                <button onclick="cancelConfirm()" class="flex-1 py-5 border border-slate-300 rounded-2xl font-medium">Batal</button>
+                <button onclick="proceedWithMinus()" class="flex-1 py-5 bg-red-500 text-white rounded-2xl font-semibold">Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Profil -->
+    <div id="profile-modal" class="hidden fixed inset-0 bg-black/70 z-[100] flex items-center justify-center">
+        <div class="modal-content modal bg-white w-full max-w-[350px] mx-4 rounded-3xl p-6">
+            <h3 class="font-bold text-2xl text-center mb-6">Edit Profil</h3>
+            <div class="flex justify-center mb-6">
+                <div id="profile-preview" onclick="document.getElementById('photo-upload').click()" class="w-28 h-28 bg-emerald-100 rounded-3xl overflow-hidden cursor-pointer border-4 border-white shadow-inner flex items-center justify-center text-6xl"></div>
+            </div>
+            <input type="file" id="photo-upload" accept="image/*" class="hidden" onchange="previewPhoto(event)">
+            <button onclick="document.getElementById('photo-upload').click()" class="w-full py-4 border border-slate-300 rounded-2xl mb-6">📸 Ganti Foto Profil</button>
+            <input type="text" id="profile-name-input" class="w-full bg-slate-100 rounded-2xl py-5 px-5 mb-8" placeholder="Nama kamu">
+            <div class="flex gap-3">
+                <button onclick="hideProfileModal()" class="flex-1 py-5 border rounded-2xl">Batal</button>
+                <button onclick="saveProfile()" class="flex-1 py-5 bg-emerald-500 text-white rounded-2xl">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Saldo Awal -->
+    <div id="initial-modal" class="hidden fixed inset-0 bg-black/70 z-[100] flex items-center justify-center">
+        <div class="modal-content modal bg-white w-full max-w-[350px] mx-4 rounded-3xl p-6">
+            <h3 class="font-bold text-2xl text-center mb-6">Atur Saldo Awal</h3>
+            <div class="relative mb-8">
+                <span class="absolute left-6 top-1/2 -translate-y-1/2 text-3xl text-slate-400">Rp</span>
+                <input type="number" id="initial-balance-input" class="w-full bg-slate-100 rounded-2xl py-6 pl-14 text-4xl font-semibold text-center" placeholder="1500000">
+            </div>
+            <button onclick="setInitialBalance()" class="w-full py-5 bg-emerald-500 text-white rounded-2xl font-semibold">Simpan Saldo Awal</button>
+        </div>
+    </div>
+
+    <script>
+        let saldo = 0;
+        let transactions = [];
+        let profileName = "Henki";
+        let profilePhoto = null;
+        let myPieChart = null;
+        let currentTab = 0;
+        let pendingAmount = 0;
+
+        const incomeCategories = ["Gaji","Freelance","Bonus","Transfer","Hadiah","Lainnya"];
+        const expenseCategories = ["Makanan","Transportasi","Belanja","Tagihan","Hiburan","Kesehatan","Pendidikan","Lainnya"];
+
+        function formatSaldo(amount) {
+            const formatted = new Intl.NumberFormat('id-ID').format(Math.abs(Math.round(amount)));
+            return amount < 0 ? `- Rp ${formatted}` : `Rp ${formatted}`;
+        }
+
+        function loadData() {
+            saldo = parseFloat(localStorage.getItem('rekapDuit_saldo')) || 0;
+            transactions = JSON.parse(localStorage.getItem('rekapDuit_transactions')) || [];
+            profileName = localStorage.getItem('rekapDuit_profileName') || "Henki";
+            profilePhoto = localStorage.getItem('rekapDuit_profilePhoto') || null;
+
+            document.getElementById('current-date').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+            updateProfileHeader();
+            renderSaldo();
+            renderTodaySummary();
+        }
+
+        function saveData() {
+            localStorage.setItem('rekapDuit_saldo', saldo);
+            localStorage.setItem('rekapDuit_transactions', JSON.stringify(transactions));
+        }
+
+        function updateProfileHeader() {
+            const avatar = document.getElementById('profile-avatar');
+            avatar.innerHTML = profilePhoto ? `<img src="${profilePhoto}" class="w-full h-full object-cover">` : `<span>${profileName[0].toUpperCase()}</span>`;
+            document.getElementById('profile-greeting').textContent = `Hai, ${profileName} 👋`;
+        }
+
+        function renderSaldo() {
+            const display = document.getElementById('saldo-display');
+            display.innerHTML = formatSaldo(saldo);
+            if (saldo < 0) display.classList.add('negative');
+            else display.classList.remove('negative');
+        }
+
+        function renderTodaySummary() {
+            const today = new Date().toISOString().split('T')[0];
+            let income = 0, expense = 0;
+            transactions.forEach(t => {
+                if (t.tanggal === today) t.amount > 0 ? income += t.amount : expense += Math.abs(t.amount);
+            });
+            document.getElementById('today-income').textContent = `Rp ${new Intl.NumberFormat('id-ID').format(income)}`;
+            document.getElementById('today-expense').textContent = `Rp ${new Intl.NumberFormat('id-ID').format(expense)}`;
+        }
+
+        function renderTransactions(filter = 'all') {
+            const container = document.getElementById('transaction-list');
+            container.innerHTML = '';
+            let filtered = filter === 'today' ? transactions.filter(t => t.tanggal === new Date().toISOString().split('T')[0]) : transactions;
+            filtered.sort((a,b) => b.id - a.id);
+
+            if (filtered.length === 0) {
+                document.getElementById('empty-state').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('empty-state').classList.add('hidden');
+
+            filtered.forEach(tx => {
+                const isIncome = tx.amount > 0;
+                const div = document.createElement('div');
+                div.className = `transaction-item bg-white rounded-3xl p-5 flex justify-between items-center`;
+                div.innerHTML = `
+                    <div class="flex gap-4">
+                        <div class="w-10 h-10 ${isIncome ? 'bg-emerald-100 text-emerald-500' : 'bg-red-100 text-red-500'} rounded-2xl flex items-center justify-center text-2xl">${isIncome ? '⬆️' : '⬇️'}</div>
+                        <div>
+                            <p class="font-medium">${tx.deskripsi}</p>
+                            <p class="text-xs text-slate-500">${tx.kategori} • ${tx.tanggal}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-semibold text-xl ${isIncome ? 'text-emerald-600' : 'text-red-600'}">${isIncome ? '+' : '-'} Rp ${new Intl.NumberFormat('id-ID').format(Math.abs(tx.amount))}</p>
+                        <button onclick="deleteTransaction(${tx.id}); event.stopImmediatePropagation()" class="text-red-500 text-xs mt-1">Hapus</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderSummary() {
+            let totalIncome = 0, totalExpense = 0;
+            const catSpending = {};
+            transactions.forEach(tx => {
+                if (tx.amount > 0) totalIncome += tx.amount;
+                else {
+                    totalExpense += Math.abs(tx.amount);
+                    catSpending[tx.kategori] = (catSpending[tx.kategori] || 0) + Math.abs(tx.amount);
+                }
+            });
+
+            document.getElementById('total-income').textContent = `Rp ${new Intl.NumberFormat('id-ID').format(totalIncome)}`;
+            document.getElementById('total-expense').textContent = `Rp ${new Intl.NumberFormat('id-ID').format(totalExpense)}`;
+            document.getElementById('total-balance').innerHTML = formatSaldo(saldo);
+
+            if (myPieChart) myPieChart.destroy();
+            const ctx = document.getElementById('expense-pie');
+            const labels = [], data = [];
+            Object.entries(catSpending).sort((a,b)=>b[1]-a[1]).forEach(([k,v]) => { if(v>0){ labels.push(k); data.push(v); }});
+
+            if (data.length === 0) {
+                document.getElementById('pie-empty').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('pie-empty').classList.add('hidden');
+
+            myPieChart = new Chart(ctx, {
+                type: 'pie',
+                data: { labels, datasets: [{ data, backgroundColor: ['#10b981','#14b8a6','#22d3ee','#06b67f','#0ea5e9'] }] },
+                options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+
+        function switchTab(n) {
+            currentTab = n;
+            document.querySelectorAll('.tab-button').forEach((el,i) => {
+                el.classList.toggle('border-b-2', i===n);
+                el.classList.toggle('border-emerald-500', i===n);
+                el.classList.toggle('text-emerald-600', i===n);
+                el.classList.toggle('text-slate-400', i!==n);
+            });
+            document.getElementById('list-view').classList.toggle('hidden', n===2);
+            document.getElementById('summary-view').classList.toggle('hidden', n!==2);
+            if (n===2) renderSummary();
+            else renderTransactions(n===1 ? 'today' : 'all');
+        }
+
+        function showTransactionModal(type) {
+            document.getElementById('transaction-modal').classList.remove('hidden');
+            document.getElementById('transaction-type').value = type;
+            document.getElementById('modal-title').textContent = type === 'income' ? 'Tambah Pemasukan' : 'Catat Pengeluaran';
+            document.getElementById('submit-button').className = type === 'income' 
+                ? 'w-full py-6 rounded-2xl text-white font-semibold text-lg bg-emerald-500' 
+                : 'w-full py-6 rounded-2xl text-white font-semibold text-lg bg-red-500';
+            
+            document.getElementById('date-input').value = new Date().toISOString().split('T')[0];
+            
+            const select = document.getElementById('category-select');
+            select.innerHTML = '';
+            (type === 'income' ? incomeCategories : expenseCategories).forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat; opt.textContent = cat;
+                select.appendChild(opt);
+            });
+        }
+
+        function hideModal() {
+            document.getElementById('transaction-modal').classList.add('hidden');
+        }
+
+        function handleTransaction(e) {
+            e.preventDefault();
+            const type = document.getElementById('transaction-type').value;
+            const amount = parseFloat(document.getElementById('amount-input').value);
+            if (!amount || amount <= 0) return alert("Nominal harus lebih dari 0!");
+
+            if (type === 'expense' && amount > saldo) {
+                pendingAmount = amount;
+                document.getElementById('confirm-message').innerHTML = `
+                    Saldo saat ini: <strong>${formatSaldo(saldo)}</strong><br><br>
+                    Pengeluaran: <strong>Rp ${new Intl.NumberFormat('id-ID').format(amount)}</strong><br><br>
+                    Saldo akan menjadi <strong class="text-red-600">${formatSaldo(saldo - amount)}</strong>
+                `;
+                document.getElementById('confirm-modal').classList.remove('hidden');
+                return;
+            }
+            proceedTransaction(type, amount);
+        }
+
+        function proceedTransaction(type, amount) {
+            const newTx = {
+                id: Date.now(),
+                tanggal: document.getElementById('date-input').value,
+                amount: type === 'income' ? amount : -amount,
+                deskripsi: document.getElementById('desc-input').value.trim() || (type==='income' ? 'Pemasukan' : 'Pengeluaran'),
+                kategori: document.getElementById('category-select').value
+            };
+
+            saldo += newTx.amount;
+            transactions.unshift(newTx);
+            saveData();
+
+            renderSaldo();
+            renderTodaySummary();
+            if (currentTab === 2) renderSummary();
+            else renderTransactions(currentTab === 1 ? 'today' : 'all');
+
+            hideModal();
+            document.getElementById('transaction-form').reset();
+        }
+
+        function cancelConfirm() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function proceedWithMinus() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            proceedTransaction('expense', pendingAmount);
+        }
+
+        function deleteTransaction(id) {
+            if (!confirm('Hapus transaksi ini?')) return;
+            const tx = transactions.find(t => t.id === id);
+            if (tx) saldo -= tx.amount;
+            transactions = transactions.filter(t => t.id !== id);
+            saveData();
+            renderSaldo();
+            renderTodaySummary();
+            if (currentTab === 2) renderSummary();
+            else renderTransactions(currentTab === 1 ? 'today' : 'all');
+        }
+
+        function showInitialBalanceModal() {
+            document.getElementById('initial-modal').classList.remove('hidden');
+        }
+
+        function setInitialBalance() {
+            saldo = parseFloat(document.getElementById('initial-balance-input').value) || 0;
+            saveData();
+            renderSaldo();
+            document.getElementById('initial-modal').classList.add('hidden');
+        }
+
+        function showProfileModal() {
+            document.getElementById('profile-name-input').value = profileName;
+            const preview = document.getElementById('profile-preview');
+            preview.innerHTML = profilePhoto ? `<img src="${profilePhoto}" class="w-full h-full object-cover">` : `<span>${profileName[0].toUpperCase()}</span>`;
+            document.getElementById('profile-modal').classList.remove('hidden');
+        }
+
+        function hideProfileModal() {
+            document.getElementById('profile-modal').classList.add('hidden');
+        }
+
+        function previewPhoto(e) {
+            const reader = new FileReader();
+            reader.onload = ev => {
+                window.tempPhoto = ev.target.result;
+                document.getElementById('profile-preview').innerHTML = `<img src="${ev.target.result}" class="w-full h-full object-cover">`;
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        }
+
+        function saveProfile() {
+            profileName = document.getElementById('profile-name-input').value.trim() || "Henki";
+            if (window.tempPhoto) profilePhoto = window.tempPhoto;
+            localStorage.setItem('rekapDuit_profileName', profileName);
+            localStorage.setItem('rekapDuit_profilePhoto', profilePhoto || '');
+            updateProfileHeader();
+            hideProfileModal();
+            alert('✅ Profil berhasil disimpan!');
+        }
+
+        function resetApp() {
+            if (confirm('Hapus SEMUA data dan reset aplikasi?')) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+
+        window.onload = () => {
+            loadData();
+            renderTransactions('all');
+        };
+    </script>
+</body>
+</html>
