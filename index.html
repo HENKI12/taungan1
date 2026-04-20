@@ -29,10 +29,6 @@
             100% { transform: scale(1); opacity: 1; }
         }
         
-        .modal-content {
-            box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
-        }
-        
         .negative { color: #ef4444 !important; font-weight: 700; }
         
         .btn-income { background: #10b981; }
@@ -239,7 +235,6 @@
             profileName = localStorage.getItem('rekapDuit_profileName') || "Henki";
             profilePhoto = localStorage.getItem('rekapDuit_profilePhoto') || null;
 
-            document.getElementById('current-date').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
             updateProfileHeader();
             renderSaldo();
             renderTodaySummary();
@@ -249,6 +244,15 @@
             localStorage.setItem('rekapDuit_saldo', saldo);
             localStorage.setItem('rekapDuit_transactions', JSON.stringify(transactions));
         }
+
+        // ================== TAMBAHAN BARU ==================
+        // Simpan data otomatis saat refresh atau keluar halaman
+        window.addEventListener('beforeunload', saveData);
+        // Simpan data setiap kali tab tidak aktif
+        window.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') saveData();
+        });
+        // ===================================================
 
         function updateProfileHeader() {
             const avatar = document.getElementById('profile-avatar');
@@ -358,8 +362,8 @@
             document.getElementById('transaction-type').value = type;
             document.getElementById('modal-title').textContent = type === 'income' ? 'Tambah Pemasukan' : 'Catat Pengeluaran';
             document.getElementById('submit-button').className = type === 'income' 
-                ? 'w-full py-6 rounded-2xl text-white font-semibold text-lg bg-emerald-500' 
-                : 'w-full py-6 rounded-2xl text-white font-semibold text-lg bg-red-500';
+                ? 'w-full mt-8 py-6 rounded-2xl text-white font-semibold text-lg bg-emerald-500' 
+                : 'w-full mt-8 py-6 rounded-2xl text-white font-semibold text-lg bg-red-500';
             
             document.getElementById('date-input').value = new Date().toISOString().split('T')[0];
             
@@ -406,7 +410,7 @@
 
             saldo += newTx.amount;
             transactions.unshift(newTx);
-            saveData();
+            saveData();                    // Tambahan save
 
             renderSaldo();
             renderTodaySummary();
@@ -431,7 +435,7 @@
             const tx = transactions.find(t => t.id === id);
             if (tx) saldo -= tx.amount;
             transactions = transactions.filter(t => t.id !== id);
-            saveData();
+            saveData();                    // Tambahan save
             renderSaldo();
             renderTodaySummary();
             if (currentTab === 2) renderSummary();
@@ -489,6 +493,13 @@
         window.onload = () => {
             loadData();
             renderTransactions('all');
+            
+            // Tampilkan modal saldo awal jika belum ada data
+            if (saldo === 0 && transactions.length === 0) {
+                setTimeout(() => {
+                    document.getElementById('initial-modal').classList.remove('hidden');
+                }, 600);
+            }
         };
     </script>
 </body>
